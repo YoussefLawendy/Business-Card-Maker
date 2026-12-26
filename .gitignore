@@ -10,3 +10,6 @@ tests/cards/
 appsettings.Production.json
 publish/
 .vercel/
+ml/cards.csv
+*.zip
+*.tar.gz

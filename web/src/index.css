@@ -6,7 +6,10 @@
   --color-ink: #0d1b2a;
   --color-mute: #5b6b7c;
   --color-line: #d7dee6;
+  --color-edge: #7d8b9a;
   --color-accent: #0a6db0;
+  --color-accent-strong: #08558a;
+  --color-bad: #b42318;
   --color-on-accent: #fff;
 }
 @media (prefers-color-scheme: dark) {
@@ -17,7 +20,25 @@
     --color-ink: #e8eef5;
     --color-mute: #93a3b5;
     --color-line: #2b3845;
+    --color-edge: #64778b;
     --color-accent: #4aa8e8;
+    --color-accent-strong: #7cc0f0;
+    --color-bad: #ff9b8f;
     --color-on-accent: #0e141b;
+  }
+}
+@layer base {
+  :root {
+    accent-color: var(--color-accent);
+    caret-color: var(--color-accent);
+    scrollbar-color: var(--color-edge) transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
 }

@@ -14,7 +14,7 @@ Format: `[ID] [P?] [Story] Description`.
 ## Phase 3: US1 parity
 - [x] T007 [US1] Move layout, fit, QR and colour code into web/src/core with tests
 - [ ] T008 [US1] Upload and sheet routes with limits; Blob storage
-- [ ] T009 [US1] React steps 1 to 4 and preview
+- [x] T009 [US1] React steps 1 to 4 and preview
 - [ ] T010 [US1] Parity tests on the existing cards
 
 ## Phase 4: US2 export
@@ -24,7 +24,7 @@ Format: `[ID] [P?] [Story] Description`.
 ## Phase 5: US3 models
 - [x] T013 [US3] Field-role model: synthetic data, training, evaluation (ml/synth.py, ml/train.py)
 - [x] T014 [US3] Model service with Latin text reading (ml/service.py)
-- [ ] T015 [US3] Better company, title and address data; retrain with the real cards
+- [ ] T015 [US3] Better company, title and address data; retrain with the real cards (second round done with 232 sample pictures; real cards still needed)
 - [ ] T016 [US3] Add Arabic reading (after T004)
 - [ ] T017 [US3] Detector for logo, icon, QR (needs GPU)
 - [ ] T018 [US3] Evaluate on held-out real cards against SC-005

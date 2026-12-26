@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react'
+import { setValues } from '../core/card.js'
+import { drawCode } from '../core/draw.js'
+import { readImage, trim } from '../core/image.js'
+import { qrSide, updateCode } from '../core/qr.js'
+import { SAMPLE, readSheet } from '../core/sheet.js'
+import { BUTTON, Choice, Field, HINT, PANEL, PRIMARY, Switch, save } from '../ui.jsx'
+
+const DETAILS = [
+  ['name', 'Full name'], ['title', 'Position'], ['company', 'Company'], ['phone', 'Mobile (start with +20)', 'tel'],
+  ['email', 'Email', 'email'], ['web', 'Website'], ['address', 'Address'],
+]
+const HEAD = 'mb-[8px] text-[16px] leading-[24px] font-bold'
+
+export default function Details({ card, shown, redraw, next }) {
+  const [sheetMessage, setSheetMessage] = useState({ text: 'Columns: Name, Position, Company, Mobile, Email, Address, Website.' })
+  const [logoMessage, setLogoMessage] = useState('')
+  const code = useRef(null), { qr, sheet, row } = card
+
+  useEffect(() => {
+    if (shown) drawCode(code.current, card, qrSide(card))
+  })
+
+  const update = () => {
+    updateCode(card)
+    redraw()
+  }
+  const type = (values) => {
+    setValues(card, values)
+    update()
+  }
+  const setQr = (change) => {
+    card.qr = { ...qr, ...change }
+    update()
+  }
+  const showRow = (n) => {
+    card.row = (n + card.sheet.length) % card.sheet.length
+    type(card.sheet[card.row])
+  }
+
+  const pickSheet = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    setSheetMessage({ text: 'Reading the sheet.' })
+    try {
+      const { people, message } = await readSheet(file)
+      card.sheet = people
+      setSheetMessage({ text: message })
+      showRow(0)
+    } catch (error) {
+      console.error(error)
+      card.sheet = []
+      setSheetMessage({ text: 'The sheet was not read. Use .xlsx or .csv with a header row such as Name, Position, Mobile, Email.', bad: true })
+      redraw()
+    }
+  }
+  const pickLogo = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    try {
+      card.logo = trim(await readImage(file))
+      setLogoMessage('')
+    } catch {
+      card.logo = null
+      setLogoMessage('The logo could not be opened. Use a PNG or JPG.')
+    }
+    redraw()
+  }
+
+  return (
+    <section className={`${PANEL} grid gap-[32px] min-[900px]:grid-cols-[1fr_280px]`}>
+      <div className="grid min-w-0 gap-[32px]">
+        <div>
+          <h2 className={HEAD}>Fill from a sheet (optional)</h2>
+          <Field label="Excel or CSV file, one person per row" type="file" accept=".xlsx,.csv" onChange={pickSheet} />
+          <p role="status" className={`my-[8px] text-[13px] leading-[20px] ${sheetMessage.bad ? 'text-bad' : 'text-mute'}`}>{sheetMessage.text}</p>
+          <div className="flex flex-wrap items-center gap-[8px]">
+            {sheet.length > 1 && <button type="button" className={BUTTON} onClick={() => showRow(row - 1)}>Previous row</button>}
+            {sheet.length > 0 && <span role="status" className="px-[4px] text-[15px] tabular-nums">Row {row + 1} of {sheet.length}</span>}
+            {sheet.length > 1 && <button type="button" className={BUTTON} onClick={() => showRow(row + 1)}>Next row</button>}
+            <button type="button" className={BUTTON} onClick={() => save(new Blob([SAMPLE], { type: 'text/csv' }), 'cards-sample.csv')}>Download sample sheet</button>
+          </div>
+        </div>
+
+        <div>
+          <h2 className={HEAD}>Logo and details</h2>
+          <Field label="Your full logo, symbol and name in one image (transparent PNG)" type="file" accept="image/*" onChange={pickLogo} />
+          <p role="status" className="mt-[4px] text-[13px] leading-[20px] text-bad">{logoMessage}</p>
+          <div className="mt-[12px] grid gap-[12px] min-[640px]:grid-cols-2">
+            {DETAILS.map(([key, label, kind = 'text']) => (
+              <Field key={key} label={label} type={kind} value={card.typed[key] ?? ''} onChange={(e) => type({ [key]: e.target.value })}
+                className={key === 'address' ? 'min-[640px]:col-span-2' : ''} />
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-[12px]">
+          <h2 className={`${HEAD} mb-0`}>QR code</h2>
+          <Choice label="QR shape" name="shape" value={qr.shape} change={(shape) => setQr({ shape })} options={{ square: 'Square (the code only, no decoration)', circle: 'Circle' }} />
+          {qr.shape === 'circle' && (
+            <Choice label="Circle style" name="style" value={qr.style} change={(style) => setQr({ style })}
+              options={{ faded: 'Faded decoration (the code stands out)', full: 'Full circle (all dots the same)' }} />
+          )}
+          <Choice label="Dot style" name="dots" value={qr.dots} change={(dots) => setQr({ dots })} options={{ dots: 'Dots', rounded: 'Rounded', square: 'Square' }} />
+          <Choice label="Eye style" name="eyes" value={qr.eyes} change={(eyes) => setQr({ eyes })} options={{ square: 'Square Eyes', rounded: 'Rounded Eyes', circle: 'Circle Eyes' }} />
+          <div>
+            <Switch label="Also put address and website in the QR (smaller dots)" checked={qr.extra} change={(extra) => setQr({ extra })} />
+            <Switch label="Match the QR colour to the card" checked={qr.match} change={(match) => setQr({ match, fill: qr.fill && !match })} />
+            <Switch label="Solid background behind the code" checked={qr.fill} change={(fill) => setQr({ fill, match: qr.match && !fill })} />
+          </div>
+          <div className="grid max-w-[360px] grid-cols-2 gap-[12px]">
+            <Field label="QR colour" type="color" value={qr.fg} onChange={(e) => setQr({ fg: e.target.value, match: false })} />
+            <Field label="Background colour" type="color" value={qr.bg} onChange={(e) => setQr({ bg: e.target.value, match: false, fill: true })} />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid content-start gap-[12px] min-[900px]:sticky min-[900px]:top-[16px] min-[900px]:self-start">
+        <canvas ref={code} width="840" height="840" role="img" aria-label="Your QR code on the card" className="h-auto w-full max-w-[280px] justify-self-center rounded-[8px] border border-line" />
+        <p role="status" className={HINT}>{card.codeNote}</p>
+        <button type="button" onClick={next} className={PRIMARY}>Next: final check</button>
+      </div>
+    </section>
+  )
+}

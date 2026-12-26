@@ -163,3 +163,17 @@ it('still finds the shapes when the reader is down, and says so', async () => {
   expect(quiet).toHaveBeenCalledOnce()
   quiet.mockRestore()
 })
+
+// the reader took the right half of a cloud for the letter o, so its box starts in the middle of the drawing
+it('takes the whole logo when the company text runs into its drawing', () => {
+  const objects = [found('art', 577, 432, 1059, 679), found('art', 1080, 438, 1115, 674), found('text', 576, 704, 1586, 777)]
+  const side = { items: matchLines({}, objects, [line('oClouds', 'company', 719, 385, 929, 348), line('Integrated Solutions', 'other', 572, 700, 1020, 76)]) }
+  expect(side.items.map((i) => i.text)).toContain('oClouds')
+  joinLogo(side)
+  expect(side.items).toEqual([expect.objectContaining({ role: 'logo', x0: 576, y0: 385, x1: 1648, y1: 777 })])
+})
+
+it('leaves a frame around the company, and a thin line under it, on the design', () => {
+  const objects = [found('art', 100, 100, 900, 500), found('art', 280, 335, 800, 345)]
+  expect(matchLines({}, objects, [line('Clouds', 'company', 300, 280, 400, 60)]).map((i) => i.role)).toEqual(['company'])
+})

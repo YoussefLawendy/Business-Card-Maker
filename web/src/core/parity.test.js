@@ -3,12 +3,15 @@ import { readFileSync } from 'node:fs'
 import qrcode from 'qrcode-generator'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FIELDS, cardSize } from './card.js'
-import { drawSlot } from './draw.js'
+import { drawCard, drawSlot } from './draw.js'
 import { choose, weightOf, weights } from './fonts.js'
 import { colourWarning, matchColour } from './colours.js'
 import { fit, layout, place, setLinked, smallestPt } from './layout.js'
 import { finish, remeasure } from './measure.js'
-import { dissolve, makeQR, paintQR, qrPlace, vcard } from './qr.js'
+import { finalNote } from './note.js'
+import { makePDF } from './pdf.js'
+import { dissolve, makeQR, paintQR, qrPlace, updateCode, vcard } from './qr.js'
+import { csvRows, phoneFix, toPeople } from './sheet.js'
 import { resetSizes, setSize } from './sizes.js'
 import { fakeCanvas, fakeContext } from './testing.js'
 
@@ -28,18 +31,19 @@ function inkCanvas() {
   return c
 }
 
-function openLegacy() {
+function openLegacy(createElement = inkCanvas) {
   const els = {}, radios = {}
   const el = () => ({ value: '', style: {}, dataset: {}, children: [], classList: { toggle() {} }, setAttribute() {}, removeAttribute() {}, append() {} })
   const document = {
     getElementById: (id) => (els[id] ??= id === 'qr' ? Object.assign(fakeCanvas(160, 160), el()) : el()),
     querySelectorAll: () => [],
     querySelector: (s) => ({ value: radios[s.match(/name=(\w+)/)[1]] }),
-    createElement: inkCanvas,
+    createElement,
   }
   const run = new Function('document', 'window', 'qrcode', script + `
     return { finish, setFont, drawSlot, layout, fit, render, vcard, makeQR, matchColour, dissolve, paintQR, qrPlace, colorWarn, setSize, smallest, choose, weightOf, weights, size,
       relink: $('link'), reset: $('resetsize'), under: () => [under, wash], code: () => qrEl, limiter: () => limiter, scale: () => userScale, skipDissolve() { dissolve = () => {} },
+      note, makePDF, csvRows, phoneFix, readSheet: $('sheet'), sheet: () => sheet, useRow, rows(r) { sheet = r },
       set(c, f) { sides.front = c.sides[0]; sides.back = c.sides[1] ?? null; userScale = c.userScale; linked = c.linked; logo = c.logo; faces = f ?? [] } }`)
   const api = run(document, {}, qrcode)
   return { ...api, els, radios }
@@ -85,12 +89,12 @@ function randomCard() {
 }
 
 // the same card in both: the legacy page reads its settings from the form
-function openBoth() {
+function openBoth(createElement) {
   const start = seed, card = randomCard(), end = seed
   seed = start
   const twin = randomCard()
   seed = end
-  const old = openLegacy(), { els, radios } = old, q = twin.qr
+  const old = openLegacy(createElement), { els, radios } = old, q = twin.qr
   const field = (id, props) => Object.assign((els[id] ??= {}), props)
   for (const f of FIELDS) field(f, { value: twin.values[f] })
   for (const id of ['fg', 'bg']) field(id, { value: q[id] })
@@ -227,4 +231,105 @@ it('sizes the card like the legacy page', () => {
     Object.assign(old.els, { cardw: { value: String(w) }, cardh: { value: String(h) } })
     expect(cardSize(w, h)).toEqual(old.size())
   }
+})
+
+describe('the finished card', () => {
+  const plainCanvas = () => fakeCanvas(1, 1)
+  beforeAll(() => vi.stubGlobal('document', { createElement: plainCanvas }))
+  afterAll(() => vi.unstubAllGlobals())
+
+  // what was drawn, with the pen it was drawn with
+  const recorder = () => {
+    const c = fakeCanvas(1, 1), ctx = c.getContext(), log = []
+    for (const name of ['fillText', 'strokeText']) ctx[name] = (...a) => log.push([name, ...a, ctx.font, ctx.fillStyle, ctx.strokeStyle, ctx.textAlign, name === 'strokeText' && ctx.lineWidth])
+    ctx.strokeRect = (...a) => log.push(['strokeRect', ...a, ctx.strokeStyle, ctx.lineWidth])
+    ctx.fill = () => {} // the code is compared above, and its place with the boxes
+    ctx.drawImage = (...a) => a.length === 5 && log.push(['logo', ...a.slice(1)])
+    return { c, log }
+  }
+
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('is drawn and explained like the legacy page, card %i', (n) => {
+    seed = n * 15485863 % 2147483647
+    const { card, twin, old, ctx } = openBoth(plainCanvas)
+    updateCode(card)
+    old.makeQR()
+    for (const guides of [true, false])
+      card.sides.forEach((s, i) => {
+        const a = recorder(), b = recorder()
+        const boxes = drawCard(a.c, card, s, { guides }), before = old.render(twin.sides[i], b.c, true, guides)
+        same(boxes.map(({ it, r }) => ({ it, r })), before)
+        expect(a.log).toEqual(b.log)
+      })
+    old.note()
+    const words = (t) => t.replace(/\s+/g, ' ').trim()
+    expect(finalNote(ctx, card, fit(ctx, card))).toBe(words(old.els.finalmsg.textContent))
+  })
+
+  it('makes the same PDF as the legacy page, for one card and for all rows', async () => {
+    const bytes = async (blob) => Buffer.from(await blob.arrayBuffer())
+    for (const n of [3, 8]) {
+      seed = n * 32452843 % 2147483647
+      const { card, old } = openBoth(plainCanvas), people = [{ name: 'Mona Adel', email: 'mona@example.com' }, { name: '', email: 'x@example.com' }]
+      Object.assign(old.els, { cardw: { value: '9' }, cardh: { value: '5' } })
+      updateCode(card)
+      old.makeQR()
+      expect((await bytes(await makePDF([card], 1))).equals(await bytes(await old.makePDF([() => {}])))).toBe(true)
+      old.rows(people)
+      const cards = people.map((p) => {
+        const one = { ...card, values: { ...card.values, ...p } }
+        updateCode(one)
+        return one
+      })
+      expect((await bytes(await makePDF(cards, 2))).equals(await bytes(await old.makePDF(people.map((_, i) => () => old.useRow(i)))))).toBe(true)
+    }
+  }, 30000)
+
+  it('does not make the ground under the code again while a slider or the code moves (SC-003)', () => {
+    seed = 99
+    const card = randomCard(), [side] = card.sides
+    side.items = side.items.filter((i) => i.role !== 'qr')
+    Object.assign(side, { hasQr: true, panel: false })
+    card.sides = [side]
+    card.values.name = 'Mona Adel'
+    card.qr.on = true
+    updateCode(card)
+    drawCard(fakeCanvas(1, 1), card, side)
+    const { ground, painted } = side
+    card.userScale = 1.3
+    card.logoScale = 0.8
+    drawCard(fakeCanvas(1, 1), card, side)
+    side.qr = { x: side.qr.x + 40, y: side.qr.y }
+    drawCard(fakeCanvas(1, 1), card, side, { moving: true })
+    expect(side.ground).toBe(ground)
+    expect(side.painted).toBe(painted)
+    side.qr = { x: 1000, y: 600 }
+    drawCard(fakeCanvas(1, 1), card, side)
+    expect(side.ground).not.toBe(ground)
+  })
+})
+
+it('reads a sheet like the legacy page', async () => {
+  const sheets = [
+    '\uFEFFName,Position,Mobile,Email,Colour\r\nMona Adel,"Lead, ""Design""",201000000000,mona@example.com,red\r\n\r\nOmar Ali,,01000000000,,\r\n',
+    'First name;Last name;Tel;Website;Address\nMona;Adel;0020 100 000 0000;example.com;"10 Sample\nStreet"\n;Ali;02 1234;;',
+    'الاسم,الوظيفة,موبايل,العنوان\nمنى عادل,مصممة,1000000000,القاهرة',
+    'Name,E-mail\n' + Array.from({ length: 120 }, (_, i) => `Person ${i},p${i}@example.com`).join('\n'),
+    'Colour,Size\nred,4', 'Name', '',
+  ]
+  for (const text of sheets) {
+    const old = openLegacy()
+    expect(csvRows(text)).toEqual(old.csvRows(text))
+    old.readSheet.files = [{ name: 'people.csv', text: async () => text }]
+    // it also makes the code of the first row, which needs the form
+    for (const f of [...FIELDS, 'extra', 'fill', 'match', 'fg', 'bg', 'qrw']) old.els[f] = { value: '#112233', checked: false }
+    Object.assign(old.radios, { qrshape: 'square', qrstyle: 'full', qrdot: 'dots', qreye: 'square' })
+    await old.readSheet.onchange()
+    let now = { people: [] }
+    try {
+      now = toPeople(csvRows(text))
+    } catch {}
+    expect(now.people).toEqual(old.sheet())
+    if (now.message) expect(now.message).toBe(old.els.sheetmsg.textContent)
+  }
+  for (const v of ['+201000000000', '00201000000000', '1000000000', '02-123 456', 'call me', '']) expect(phoneFix(v)).toBe(openLegacy().phoneFix(v))
 })

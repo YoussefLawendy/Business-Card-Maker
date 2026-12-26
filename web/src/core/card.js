@@ -17,5 +17,11 @@ export const cardSize = (widthCm, heightCm) => ({
   W: Math.round((widthCm || 9) * PX_PER_CM),
   H: Math.round((heightCm || 5) * PX_PER_CM),
 })
+// typed keeps what is in the form; the card uses it trimmed
+export function setValues(card, next) {
+  card.typed = { ...card.typed, ...next }
+  card.values = Object.fromEntries(FIELDS.map((f) => [f, (card.typed[f] ?? '').trim()]))
+}
+
 export const textItems = (card) =>
   card.sides.flatMap((side) => side.items.filter((it) => isField(it) && card.values[role(it)]).map((it) => ({ side, it })))

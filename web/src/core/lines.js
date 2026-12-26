@@ -65,6 +65,17 @@ export function matchLines(side, found, read) {
       }
   const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
   const rest = found.filter((f) => !lines.some((l) => hit(f, l)))
+  // company text can run into the drawing of its logo: keep that drawing for joinLogo, and take in the small text it touches.
+  // Unlike legacy, which dropped both and left half a logo on the design.
+  for (const l of lines.filter((l) => l.role === 'company')) {
+    const own = found.filter((f) => !f.role && hit(f, l) && !lines.some((o) => o !== l && hit(f, o)))
+    const drawings = own.filter((f) =>
+      f.kind === 'art' && !holds(f, l) && f.y1 - f.y0 >= l.lh * 0.5 && Math.max(l.x0 - f.x0, f.x1 - l.x1, l.y0 - f.y0, f.y1 - l.y1) > 20)
+    if (!drawings.length) continue
+    for (const f of drawings) f.role = 'logo'
+    rest.push(...drawings)
+    for (const f of own) if (f.kind === 'text') grow(l, f)
+  }
   for (const r of rest) {
     const w = r.x1 - r.x0, h = r.y1 - r.y0
     if (!r.role && r.kind === 'art' && h >= 130) r.role = w / h > 0.9 && w / h < 1.1 && h > 300 ? 'qr' : 'logo'

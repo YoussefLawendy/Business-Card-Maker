@@ -4,9 +4,8 @@ import { ROLES, SIDE_NAMES } from '../core/card.js'
 import { clean } from '../core/clean.js'
 import { drawClean, drawFound } from '../core/draw.js'
 import { addBox, setKeep, setRole } from '../core/edit.js'
+import { BUTTON, HINT, INPUT, PANEL, PRIMARY, Switch, at, save } from '../ui.jsx'
 
-const HINT = 'text-[13px] leading-[20px] text-mute'
-const BUTTON = 'min-h-[44px] rounded-[8px] border border-accent px-[14px] text-[15px] text-accent'
 const CHOICES = Object.entries(ROLES).filter(([k]) => k)
 
 const describe = (it) => (it.slot ? 'Logo position' : it.text || (it.kind === 'art' ? 'Picture or shape' : 'Text area'))
@@ -19,29 +18,25 @@ function Thumb({ side, it }) {
     box.current.height = h
     box.current.getContext('2d').drawImage(side.base, it.x0, it.y0, w, h, 0, 0, w, h)
   }, [side, it, it.x0, it.y0, w, h])
-  return <canvas ref={box} aria-hidden="true" className="max-h-[40px] max-w-[72px]" />
+  return <canvas ref={box} aria-hidden="true" className="max-h-[40px] max-w-[56px] min-[640px]:max-w-[72px]" />
 }
 
 function Item({ side, it, n, change }) {
   return (
-    <li className="flex min-h-[52px] flex-wrap items-center gap-[8px] border-b border-line py-[4px]">
-      <span className="flex w-[72px] shrink-0 items-center"><Thumb side={side} it={it} /></span>
-      <span className="min-w-0 flex-[1_1_160px] text-[15px] leading-[22px] break-words">
+    <li className="grid min-h-[56px] grid-cols-[56px_1fr_auto] items-center gap-x-[8px] min-[640px]:gap-x-[12px] gap-y-[4px] border-b border-line py-[6px] min-[640px]:grid-cols-[72px_1fr_220px_auto]">
+      <Thumb side={side} it={it} />
+      <span className="min-w-0 text-[15px] leading-[22px] break-words">
         {n}. {describe(it)}
         {/* the models only suggest: an unsure one asks for a look */}
         {it.confidence < 0.7 && !it.keep && <span className={`block ${HINT}`}>Not sure about this one. Please check it.</span>}
       </span>
       {!it.keep && (
         <select aria-label={`What replaces ${SIDE_NAMES[side.key]} item ${n}`} value={it.role} onChange={(e) => change(() => setRole(side, it, e.target.value))}
-          className="min-h-[44px] w-[220px] rounded-[8px] border border-line bg-panel px-[10px] text-[15px] text-ink">
+          className={`order-1 col-span-full min-[640px]:order-none min-[640px]:col-span-1 ${INPUT}`}>
           {CHOICES.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
         </select>
       )}
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-[8px] text-[15px]">
-        <input type="checkbox" role="switch" aria-label={`Keep ${SIDE_NAMES[side.key]} item ${n}`} checked={it.keep} onChange={(e) => change(() => setKeep(side, it, e.target.checked))}
-          className="relative h-[24px] w-[44px] cursor-pointer appearance-none rounded-[12px] bg-mute before:absolute before:top-[3px] before:left-[3px] before:h-[18px] before:w-[18px] before:rounded-[9px] before:bg-white before:transition-[left] checked:bg-accent checked:before:left-[23px]" />
-        Keep
-      </label>
+      <Switch label="Keep" aria-label={`Keep ${SIDE_NAMES[side.key]} item ${n}`} checked={it.keep} change={(keep) => change(() => setKeep(side, it, keep))} className="min-[640px]:col-start-4" />
     </li>
   )
 }
@@ -64,17 +59,14 @@ function Side({ side, font, redraw }) {
     drawClean(cleaned.current, side)
   })
 
-  const at = (e) => {
-    const c = found.current, r = c.getBoundingClientRect()
-    return { x: Math.round(((e.clientX - r.left) * c.width) / r.width), y: Math.round(((e.clientY - r.top) * c.height) / r.height) }
-  }
   const start = (e) => {
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { a: at(e), b: at(e) }
+    const p = at(found.current, e)
+    drag.current = { a: p, b: p }
   }
   const move = (e) => {
     if (!drag.current) return
-    drag.current.b = at(e)
+    drag.current.b = at(found.current, e)
     drawFound(found.current, side, drag.current)
   }
   const stop = (keep) => () => {
@@ -84,14 +76,7 @@ function Side({ side, font, redraw }) {
     if (keep && addBox(side, box.a, box.b, font)) change(() => {})
     else redraw()
   }
-  const download = () =>
-    side.clean.toBlob((file) => {
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(file)
-      a.download = `clean-${side.key}.png`
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000) // some browsers start the download late
-    })
+  const download = () => side.clean.toBlob((file) => save(file, `clean-${side.key}.png`))
 
   const name = SIDE_NAMES[side.key], picture = 'h-auto w-full border border-line'
   return (
@@ -99,12 +84,12 @@ function Side({ side, font, redraw }) {
       <h2 className="mb-[8px] text-[16px] leading-[24px] font-bold">{name}</h2>
       <div className="flex flex-wrap gap-[12px]">
         <div className="min-w-0 flex-[1_1_320px]">
-          <p className={HINT}>Found on the template</p>
+          <p className={`mb-[4px] ${HINT}`}>Found on the template. Orange is replaced or removed, grey stays.</p>
           <canvas ref={found} role="img" aria-label={`${name}: the template with a numbered box around each item below`} className={`${picture} cursor-crosshair touch-none`}
             onPointerDown={start} onPointerMove={move} onPointerUp={stop(true)} onPointerCancel={stop(false)} />
         </div>
         <div className="min-w-0 flex-[1_1_320px]">
-          <p className={HINT}>Clean design</p>
+          <p className={`mb-[4px] ${HINT}`}>Clean design</p>
           <canvas ref={cleaned} role="img" aria-label={`${name}: the design without the removed items`} className={picture} />
         </div>
       </div>
@@ -119,14 +104,15 @@ function Side({ side, font, redraw }) {
   )
 }
 
-export default function Content({ card, message, redraw }) {
+export default function Content({ card, message, redraw, next }) {
   return (
-    <section className="rounded-[14px] border border-line bg-panel p-[16px]">
-      <p role="status" className={`mb-[8px] ${HINT}`}>{message}</p>
-      <p className="mb-[12px] text-[15px] leading-[22px]">
-        Turn <b>Keep</b> on for anything that should stay on the design. Everything else is removed and refilled. Drag on the left picture to add a box that was missed.
+    <section className={PANEL}>
+      <p role="status" className={`mb-[8px] text-[13px] leading-[20px] ${message.bad ? 'text-bad' : 'text-mute'}`}>{message.text}</p>
+      <p className="mb-[24px] max-w-[640px] text-[15px] leading-[22px]">
+        Turn <b>Keep</b> on for anything that should stay on the design. Everything else is removed and refilled. Drag on the first picture to add a box that was missed.
       </p>
       {card.sides.map((side) => <Side key={side.key} side={side} font={card.font} redraw={redraw} />)}
+      <button type="button" onClick={next} className={PRIMARY}>Next: add your logo and details</button>
     </section>
   )
 }

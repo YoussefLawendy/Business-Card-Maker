@@ -4,7 +4,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY model.py synth.py train.py service.py ./
+# cards.csv is not in git, so it is only there when deploying from the owner's PC; the pattern makes it optional
+COPY model.py synth.py train.py service.py cards.cs[v] ./
 # trained while building, so the model always matches the installed scikit-learn
 RUN python train.py
 CMD ["sh", "-c", "uvicorn service:app --host 0.0.0.0 --port ${PORT:-80}"]

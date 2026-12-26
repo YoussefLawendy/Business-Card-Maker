@@ -1,10 +1,12 @@
 import { deflateRawSync } from 'node:zlib'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { SAFE } from './card.js'
 import { colourWarning, matchColour } from './colours.js'
+import { drawFound } from './draw.js'
 import { setFont, unzip } from './fonts.js'
-import { fit, place } from './layout.js'
+import { align, fit, layout, place } from './layout.js'
 import { DEFAULT_QR as QR, dissolve, makeQR, paintQR, vcard } from './qr.js'
+import { xlsxRows } from './sheet.js'
 import { fakeCanvas, fakeContext } from './testing.js'
 
 const text = (role, y0) => ({ role, x0: 700, x1: 1200, y0, y1: y0 + 60, lines: 1, lh: 60, px: 700, s: 60, weight: 400, kind: 'text' })
@@ -84,17 +86,32 @@ it('picks readable QR colours: white dots up to middle grey, dark dots on light 
   }
 })
 
+// a ZIP of one file, or of { name: content } when name is an object
 function zip(name, content, method) {
-  const n = Buffer.from(name), body = method ? deflateRawSync(content) : content
-  const local = Buffer.alloc(30), central = Buffer.alloc(46), end = Buffer.alloc(22)
-  local.writeUInt16LE(n.length, 26)
-  central.writeUInt16LE(method, 10)
-  central.writeUInt32LE(body.length, 20)
-  central.writeUInt16LE(n.length, 28)
+  if (typeof name === 'object') return zipAll(Object.entries(name).map(([n, text]) => [n, Buffer.from(text)]), 8)
+  return zipAll([[name, content]], method)
+}
+
+function zipAll(files, method) {
+  const front = [], back = []
+  let at = 0
+  for (const [name, content] of files) {
+    const n = Buffer.from(name), body = method ? deflateRawSync(content) : content
+    const local = Buffer.alloc(30), central = Buffer.alloc(46)
+    local.writeUInt16LE(n.length, 26)
+    central.writeUInt16LE(method, 10)
+    central.writeUInt32LE(body.length, 20)
+    central.writeUInt16LE(n.length, 28)
+    central.writeUInt32LE(at, 42)
+    front.push(local, n, body)
+    back.push(central, n)
+    at += 30 + n.length + body.length
+  }
+  const end = Buffer.alloc(22)
   end.writeUInt32LE(0x06054b50, 0)
-  end.writeUInt16LE(1, 10)
-  end.writeUInt32LE(30 + n.length + body.length, 16)
-  return new Blob([local, n, body, central, n, end])
+  end.writeUInt16LE(files.length, 10)
+  end.writeUInt32LE(at, 16)
+  return new Blob([...front, ...back, end])
 }
 
 it('reads stored and compressed fonts from a ZIP and skips other files', async () => {
@@ -112,4 +129,62 @@ it('keeps the previous font when a file is not usable', async () => {
   const broken = await setFont([named(new Blob(['not a zip, only some text here']), 'b.zip')], faces)
   expect([empty.faces, broken.faces]).toEqual([faces, faces])
   expect([empty.message, broken.message].join()).toMatch(/no TTF.*could not be read/)
+})
+
+it('keeps the item numbers readable on a small screen and beside a box at the right edge', () => {
+  const c = { ...fakeCanvas(2160, 1200), clientWidth: 309 }, ctx = c.getContext()
+  drawFound(c, { base: fakeCanvas(2160, 1200), items: [{ x0: 1800, x1: 2150, y0: 300, y1: 360, role: 'name' }] })
+  const [, n, x] = ctx.calls.find(([name]) => name === 'fillText'), size = +ctx.font.match(/([\d.]+)px/)[1]
+  expect(size * (309 / 2160)).toBeGreaterThan(12)
+  expect(x + ctx.measureText(n).width).toBeLessThan(1800)
+})
+
+it('reads the first sheet of a workbook: shared, rich and inline text, numbers, formulas and gaps', async () => {
+  const book = zip({
+    'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="People" sheetId="2" r:id="rId7"/><sheet name="Other" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId7" Target="/xl/worksheets/sheet2.xml"/></Relationships>',
+    'xl/sharedStrings.xml': '<sst><si><t>Name</t></si><si><r><t xml:space="preserve">Mona </t></r><r><rPr><b/></rPr><t>Adel &amp; Co</t></r><rPh sb="0" eb="1"><t>x</t></rPh></si><si><t/></si></sst>',
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row><c><v>1</v></c></row></sheetData></worksheet>',
+    'xl/worksheets/sheet2.xml': '<x:worksheet xmlns:x="x"><x:cols><x:col min="1" max="2"/></x:cols><x:sheetData><x:row r="1"><x:c r="A1" t="s"><x:v>0</x:v></x:c><x:c r="C1" t="inlineStr"><x:is><x:t>Mobile</x:t></x:is></x:c></x:row>' +
+      '<x:row r="3"><x:c r="A3" t="s"><x:v>1</x:v></x:c><x:c r="B3" s="4"/><x:c r="C3"><x:v>2.01000000001E11</x:v></x:c><x:c r="D3" t="str"><x:f>A1&amp;"b"</x:f><x:v>Nameb</x:v></x:c><x:c r="AB3" t="s"><x:v>2</x:v></x:c></x:row></x:sheetData></x:worksheet>',
+  })
+  const [head, person] = await xlsxRows(book)
+  expect(head).toEqual(['Name', '', 'Mobile'])
+  expect(person.slice(0, 5)).toEqual(['Mona Adel & Co', '', '201000000001', 'Nameb', ''])
+  expect(person).toHaveLength(28)
+  await expect(xlsxRows(new Blob(['not a workbook']))).rejects.toThrow()
+})
+
+describe('aligning texts to each other', () => {
+  const ctx = fakeContext(), values = { name: 'Mona Adel', email: 'mona.adel@example.com' }
+  const open = () => {
+    const card = makeCard(values), items = card.sides[0].items
+    items[1].px = 900
+    return { card, items, boxes: () => place(ctx, card, card.sides[0]).filter((b) => b.lines).map((b) => b.r) }
+  }
+  const edges = { left: ([x]) => x, center: ([x, , w]) => x + w / 2, right: ([x, , w]) => x + w, top: ([, y]) => y, middle: ([, y, , h]) => y + h / 2, bottom: ([, y, , h]) => y + h }
+
+  it.each(Object.keys(edges))('lines up the %s, and keeps the other direction', (to) => {
+    const { card, items, boxes } = open(), before = boxes(), other = 'left center right'.includes(to) ? 'top' : 'left'
+    expect(edges[to](before[0])).not.toBeCloseTo(edges[to](before[1]))
+    align(ctx, card, items, to)
+    const after = boxes()
+    expect(edges[to](after[0])).toBeCloseTo(edges[to](after[1]))
+    expect(after.map(edges[other])).toEqual(before.map(edges[other]))
+  })
+
+  it.each(['left', 'center', 'right'])('stays lined up at the %s for the next person and after a change in step 2', (to) => {
+    const { card, items, boxes } = open()
+    align(ctx, card, items, to)
+    card.values = { name: 'Youssef Abdelrahman', email: 'y@example.com' }
+    layout(card.sides[0])
+    const [a, b] = boxes().map(edges[to])
+    expect(a).toBeCloseTo(b)
+  })
+
+  it('leaves a text alone that has no other to line up with', () => {
+    const { card, items, boxes } = open(), before = boxes()
+    align(ctx, card, [items[0]], 'right')
+    expect(boxes()).toEqual(before)
+  })
 })

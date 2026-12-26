@@ -19,10 +19,10 @@ export function layout(side) {
     for (const it of rows) {
       it.s = s
       it.weight = weight
-      if (!it.center) it.px = x
+      if (!it.center && !it.align) it.px = x
     }
   }
-  const heads = texts.filter((i) => !i.icon && !i.center)
+  const heads = texts.filter((i) => !i.icon && !i.center && !i.align)
   for (const a of heads) for (const b of heads) if (Math.abs(a.px - b.px) < 14) b.px = a.px
 }
 
@@ -33,6 +33,10 @@ function room(side, it) {
     // unlike legacy, where a centred text dragged into the margin got a negative size
     it.px = Math.max(SAFE + 50, Math.min(it.px, W - SAFE - 50))
     return 2 * Math.min(it.px - SAFE, W - SAFE - it.px)
+  }
+  if (it.align === 'right') {
+    it.px = Math.max(SAFE + 100, Math.min(it.px, W - SAFE))
+    return it.px - SAFE
   }
   it.px = Math.max(SAFE, Math.min(it.px, W - SAFE - 100))
   return W - SAFE - it.px
@@ -96,9 +100,9 @@ function placeText(ctx, card, side, it) {
   const level = it.icon ? (it.icon.y0 + it.icon.y1) / 2 : (it.y0 + it.y1) / 2
   let y = it.moved ? it.py : level + size * 0.36 - ((lines.length - 1) * gap) / 2
   y = Math.max(SAFE + size * 0.76, Math.min(y, H - SAFE - size * 0.24 - (lines.length - 1) * gap))
-  const wide = widest(ctx, lines)
+  const wide = widest(ctx, lines), left = it.px - (it.center ? wide / 2 : it.align === 'right' ? wide : 0)
   it.shown = y
-  return { it, lines, x: it.px, y, gap, size, r: [it.center ? it.px - wide / 2 : it.px, y - size * 0.8, wide, size + (lines.length - 1) * gap] }
+  return { it, lines, x: it.px, y, gap, size, r: [left, y - size * 0.8, wide, size + (lines.length - 1) * gap] }
 }
 
 // Where everything goes on one side, in drawing order. r is [x, y, width, height]; a text also has its lines, its
@@ -117,4 +121,23 @@ export function place(ctx, card, side, guides) {
     boxes.push({ it: 'qr', r: [X, Y, D, D] })
   }
   return boxes
+}
+
+// Lines up the given texts with each other, on each side of the card that has two or more of them.
+// to: left, center or right, top, middle or bottom. Sideways it is the anchor that is shared, not the place of the letters,
+// so the texts stay lined up when the next person has a longer name.
+export function align(ctx, card, items, to) {
+  for (const side of card.sides) {
+    const boxes = place(ctx, card, side).filter((b) => items.includes(b.it))
+    if (boxes.length < 2) continue
+    const across = ['left', 'center', 'right'].includes(to), i = across ? 0 : 1
+    const start = Math.min(...boxes.map(({ r }) => r[i])), end = Math.max(...boxes.map(({ r }) => r[i] + r[i + 2]))
+    for (const { it, r, y } of boxes) {
+      if (across) Object.assign(it, { align: to, center: to === 'center', px: { left: start, center: (start + end) / 2, right: end }[to] })
+      else {
+        const top = { top: start, middle: (start + end - r[3]) / 2, bottom: end - r[3] }[to]
+        Object.assign(it, { py: top + y - r[1], moved: true })
+      }
+    }
+  }
 }

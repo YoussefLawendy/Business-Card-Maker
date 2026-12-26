@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator'
 import { PX_PER_CM, SAFE } from './card.js'
-import { fade, lightDots, rgb } from './colours.js'
+import { colourWarning, fade, lightDots, matchColour, rgb } from './colours.js'
 
 // The settings a new card starts with. extra also puts the address and website in the code; under and wash are white
 // until matchColour has read the card.
@@ -64,7 +64,7 @@ export function makeQR(values, qr) {
 }
 
 export const qrSide = (card) => card.sides.find((s) => s.hasQr) || card.sides.find((s) => s.key === 'front')
-const oldQrKept = (card) => card.sides.some((s) => s.items.some((i) => i.role === 'qr' && i.keep))
+export const oldQrKept = (card) => card.sides.some((s) => s.items.some((i) => i.role === 'qr' && i.keep))
 export const showsQr = (card, side) => Boolean(card.code && card.qr.on && side === qrSide(card) && !oldQrKept(card))
 
 // the code's square, pulled inside the safe margin
@@ -88,6 +88,24 @@ export function outline(p, x, y, w, h, r) {
   p.L(x, y + r)
   if (r) p.C(x, y + c, x + c, y, x + r, y)
   p.Z()
+}
+
+// the size of one dot in print
+export const dotMm = (card) => (card.code ? card.code.m * card.qr.widthCm * 10 : 0)
+
+// Call after a change of the details, the settings or the place of the code: picks its colours and makes it again.
+// codeNote is what to tell the user about it.
+export function updateCode(card) {
+  const side = qrSide(card)
+  card.qr = matchColour(side.clean.getContext('2d'), qrPlace(card, side), card.qr, side.panel)
+  try {
+    card.code = makeQR(card.values, card.qr)
+  } catch {
+    card.code = null
+    card.codeNote = 'Too much text for one code.'
+    return
+  }
+  card.codeNote = !card.code ? 'Enter a name to create the code.' : `Dot size at ${card.qr.widthCm} cm: ${dotMm(card).toFixed(2)} mm. Scan it with your phone to check. ${colourWarning(card.qr)}`.trim()
 }
 
 export function paintQR(ctx, code, qr, X, Y, D) {

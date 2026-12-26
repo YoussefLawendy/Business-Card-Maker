@@ -12,8 +12,8 @@ export function weightOf(name) {
   return String(found ? found[1] : 400)
 }
 
-// read the font files of a ZIP with the browser's own decompressor
-export async function unzip(file) {
+// read the files of a ZIP with the browser's own decompressor; wanted picks them by name
+export async function unzip(file, wanted = /\.(ttf|otf|woff2?)$/i) {
   const b = await file.arrayBuffer(), d = new DataView(b), text = new TextDecoder(), out = []
   let e = b.byteLength - 22
   while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--
@@ -24,10 +24,11 @@ export async function unzip(file) {
     const path = text.decode(new Uint8Array(b, p + 46, len))
     p += 46 + len + d.getUint16(p + 30, true) + d.getUint16(p + 32, true)
     const from = at + 30 + d.getUint16(at + 26, true) + d.getUint16(at + 28, true), name = path.split('/').pop()
-    if (!/\.(ttf|otf|woff2?)$/i.test(name) || name.startsWith('._') || path.startsWith('__MACOSX')) continue
+    if (!wanted.test(name) || name.startsWith('._') || path.startsWith('__MACOSX')) continue
     const raw = new Blob([new Uint8Array(b, from, size)])
     out.push({
       name,
+      path,
       arrayBuffer: () =>
         method === 0 ? raw.arrayBuffer() : new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(),
     })
