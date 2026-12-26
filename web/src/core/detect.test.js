@@ -139,6 +139,20 @@ it('joins a name the reader split, and not two fields on one row', () => {
   expect(items[0]).toMatchObject({ x0: 100, y0: 100, x1: 330, y1: 144, lh: 44 })
 })
 
+// what the model service answers for "Esraa Fawky" in bold letters
+it('joins a name when the model took one of its words for another field', () => {
+  const read = [line('Fawky', 'name', 304, 74, 254, 91, 0.674), line('Esraa', 'company', 72, 84, 221, 68, 0.456), line('Sales Manager', 'title', 70, 194, 216, 31)]
+  expect(matchLines({}, [], read).map((i) => [i.role, i.text])).toEqual([['name', 'Esraa Fawky'], ['title', 'Sales Manager']])
+  const three = [line('Esraa', 'company', 0, 100, 100, 44, 0.5), line('Mohamed', 'other', 120, 100, 150, 44, 0.4), line('Fawky', 'name', 290, 100, 100, 44, 0.6)]
+  expect(matchLines({}, [], three).map((i) => [i.role, i.text])).toEqual([['name', 'Esraa Mohamed Fawky']])
+})
+
+it('keeps a sure company, smaller text and text far away out of the name', () => {
+  const name = line('Esraa', 'name', 100, 100, 100)
+  for (const other of [line('Clouds', 'company', 220, 100, 100), line('Manager', 'title', 220, 110, 100, 20, 0.5), line('Clouds', 'company', 600, 100, 100, 40, 0.5)])
+    expect(matchLines({}, [], [name, other])).toHaveLength(2)
+})
+
 it('puts the lines over the objects they cover and keeps the rest', () => {
   const code = found('art', 800, 300, 1000, 500, 'qr')
   const objects = [found('art', 40, 95, 90, 145), found('text', 100, 100, 400, 140), found('text', 100, 400, 500, 440), found('art', 100, 500, 300, 640), code]

@@ -2,21 +2,30 @@ import { changed, grow, holds } from './detect.js'
 
 const overlap = (a, b) => Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0)
 
+// One word of a name says little on its own, so the model can take it for a company or a position. Beside a name, in letters
+// of the same size and without being sure, it is part of that name.
+const WORDS = /^\p{L}[\p{L}\p{M}'’. -]*$/u
+const sameName = (a, b) =>
+  (a.role === 'name' ? b.role === 'name' || b.confidence < 0.7 : b.role === 'name' && a.confidence < 0.7) &&
+  WORDS.test(a.text) && WORDS.test(b.text) && Math.max(a.lh, b.lh) < Math.min(a.lh, b.lh) * 1.6
+
 // the reader can split a line at a wide space: pieces of one field on one row are one line
 function joinRows(lines) {
   const out = []
   for (const l of [...lines].sort((a, b) => a.x0 - b.x0)) {
-    const row = out.find((o) => o.role === l.role && overlap(o, l) > Math.min(o.lh, l.lh) * 0.5 && l.x0 - o.x1 < Math.max(o.lh, l.lh))
+    const row = out.find((o) => (o.role === l.role || sameName(o, l)) && overlap(o, l) > Math.min(o.lh, l.lh) * 0.5 && l.x0 - o.x1 < Math.max(o.lh, l.lh))
     if (!row) {
       out.push(l)
       continue
     }
+    if (row.role !== l.role) row.role = 'name'
     row.text += ' ' + l.text
     row.confidence = Math.min(row.confidence, l.confidence)
     grow(row, l)
     row.lh = row.y1 - row.y0
   }
-  return out.sort((a, b) => a.y0 - b.y0)
+  // a piece that became a name can take in the one before it
+  return out.length < lines.length ? joinRows(out) : out.sort((a, b) => a.y0 - b.y0)
 }
 
 // a field written on two lines becomes one box
