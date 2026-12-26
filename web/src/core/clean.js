@@ -72,6 +72,17 @@ function spread(d, skip, W, H) {
   return levels[0].v
 }
 
+// Nearly all the time of a clean goes here, so the three colours are written out.
+function smooth(v, holes, row) {
+  for (let t = 0; t < 40; t++)
+    for (let n = 0; n < holes.length; n++) {
+      const p = holes[n] * 3
+      v[p] = (v[p - 3] + v[p + 3] + v[p - row] + v[p + row]) / 4
+      v[p + 1] = (v[p - 2] + v[p + 4] + v[p + 1 - row] + v[p + 1 + row]) / 4
+      v[p + 2] = (v[p - 1] + v[p + 5] + v[p + 2 - row] + v[p + 2 + row]) / 4
+    }
+}
+
 // how much neighbouring pixels differ around the holes, so that a filled hole gets the same grain
 function findGrain(d, hole, W, H) {
   const light = (i) => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.6 + d[i * 4 + 2] * 0.1, off = []
@@ -130,8 +141,7 @@ export function clean(side) {
     const x = i % W, y = (i / W) | 0
     if (hole[i] && x && y && x < W - 1 && y < H - 1) holes.push(i)
   }
-  for (let t = 0; t < 40; t++)
-    for (const i of holes) for (let j = 0; j < 3; j++) v[i * 3 + j] = (v[(i - 1) * 3 + j] + v[(i + 1) * 3 + j] + v[(i - W) * 3 + j] + v[(i + W) * 3 + j]) / 4
+  smooth(v, Int32Array.from(holes), W * 3)
   const grain = findGrain(d, hole, W, H), noise = new Map()
   let seed = 7
   for (const i of holes) {

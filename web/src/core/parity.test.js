@@ -1,8 +1,9 @@
 // The new core must behave like legacy/index.html, so its own script runs here beside it on the same random cards.
 import { readFileSync } from 'node:fs'
 import qrcode from 'qrcode-generator'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FIELDS, cardSize } from './card.js'
+import { drawSlot } from './draw.js'
 import { choose, weightOf, weights } from './fonts.js'
 import { colourWarning, matchColour } from './colours.js'
 import { fit, layout, place, setLinked, smallestPt } from './layout.js'
@@ -37,7 +38,7 @@ function openLegacy() {
     createElement: inkCanvas,
   }
   const run = new Function('document', 'window', 'qrcode', script + `
-    return { finish, setFont, layout, fit, render, vcard, makeQR, matchColour, dissolve, paintQR, qrPlace, colorWarn, setSize, smallest, choose, weightOf, weights, size,
+    return { finish, setFont, drawSlot, layout, fit, render, vcard, makeQR, matchColour, dissolve, paintQR, qrPlace, colorWarn, setSize, smallest, choose, weightOf, weights, size,
       relink: $('link'), reset: $('resetsize'), under: () => [under, wash], code: () => qrEl, limiter: () => limiter, scale: () => userScale, skipDissolve() { dissolve = () => {} },
       set(c, f) { sides.front = c.sides[0]; sides.back = c.sides[1] ?? null; userScale = c.userScale; linked = c.linked; logo = c.logo; faces = f ?? [] } }`)
   const api = run(document, {}, qrcode)
@@ -170,12 +171,14 @@ describe.each(Array.from({ length: 150 }, (_, i) => i + 1))('random card %i', (n
   })
 })
 
-it('measures detected text like the legacy page', async () => {
-  vi.stubGlobal('document', { createElement: inkCanvas })
-  const old = openLegacy(), weightsSeen = new Set()
-  seed = 4242
-  for (let n = 0; n < 40; n++) {
-    const base = fakeCanvas(2160, 1200, int(0, 190)), items = Array.from({ length: 4 }, () => {
+describe('measuring detected text', () => {
+  const weightsSeen = new Set()
+  beforeAll(() => vi.stubGlobal('document', { createElement: inkCanvas }))
+  afterAll(() => vi.unstubAllGlobals())
+
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('matches the legacy page on side %i', async (n) => {
+    seed = (n * 715827881) % 2147483647 // far apart, or the cards look alike
+    const old = openLegacy(), base = fakeCanvas(2160, 1200, int(0, 190)), items = Array.from({ length: 4 }, () => {
       const lh = int(15, 50), x0 = pick(int(0, 1900), 1000), y0 = int(0, 1000)
       return { x0, y0, x1: x0 + pick(160, int(30, 220)), y1: y0 + lh * pick(1, 1, 2, 3), lh: pick(lh, undefined), kind: 'text', keep: false,
         role: pick('name', 'phone', 'email'), text: pick('', 'Mona Adel', '10 Sample Street, New Cairo, Egypt') }
@@ -192,9 +195,9 @@ it('measures detected text like the legacy page', async () => {
     old.set({ sides: [before] })
     await old.setFont([])
     same(now, before)
-  }
-  expect(weightsSeen.size).toBe(4)
-  vi.unstubAllGlobals()
+  })
+
+  it('has seen every weight', () => expect(weightsSeen.size).toBe(4))
 })
 
 it('reads font names and picks files like the legacy page', () => {
@@ -208,6 +211,14 @@ it('reads font names and picks files like the legacy page', () => {
     old.set({ sides: [] }, faces)
     expect(weights(faces)).toEqual(old.weights())
   }
+})
+
+it('draws an empty logo position like the legacy page', () => {
+  const a = fakeContext(), b = fakeContext()
+  drawSlot(a, 500, 300, 400, 150)
+  openLegacy().drawSlot(b, 500, 300, 400, 150)
+  expect(a.calls).toEqual(b.calls)
+  expect(a.font).toBe(b.font)
 })
 
 it('sizes the card like the legacy page', () => {

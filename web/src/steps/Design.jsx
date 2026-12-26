@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { readCard } from '../api.js'
 import { analyse } from '../core/analyse.js'
-import { ROLES, cardSize } from '../core/card.js'
+import { SIDE_NAMES, cardSize } from '../core/card.js'
 import { fontFor, setFont } from '../core/fonts.js'
 import { remeasure } from '../core/measure.js'
 
 const BAD_IMAGE = 'That file could not be opened. Use a PNG or JPG.'
-const SIDES = [['front', 'Front'], ['back', 'Back']]
+const SIDES = Object.entries(SIDE_NAMES)
 const INPUT = 'mt-[4px] block min-h-[44px] w-full rounded-[8px] border border-line bg-panel px-[10px] py-[8px] text-[15px] text-ink'
 const HINT = 'text-[13px] leading-[20px] text-mute'
 
@@ -30,21 +30,9 @@ async function readImage(file) {
   return img
 }
 
-const describe = (it) => (it.slot ? 'Logo position' : it.text || (it.kind === 'art' ? 'Picture or shape' : 'Text area'))
-
-export default function Design({ card, redraw }) {
-  const [message, setMessage] = useState('')
+export default function Design({ card, run, message, setMessage, next }) {
   const [fontMessage, setFontMessage] = useState('Without a font file, the card uses Plus Jakarta Sans.')
   const images = useRef({}) // front, back, frontblank, backblank
-  // one job at a time: a second file must not start before the first is done
-  const queue = useRef(Promise.resolve())
-  const run = (job) => {
-    queue.current = queue.current.then(job).catch((e) => {
-      console.error(e)
-      setMessage('Something went wrong while reading the card. Try again.')
-    }).finally(redraw)
-  }
-
   async function read(keys) {
     let notes = ''
     for (const key of keys) {
@@ -56,7 +44,7 @@ export default function Design({ card, redraw }) {
       card.sides = SIDES.map(([k]) => (k === key ? side : card.sides.find((s) => s.key === k))).filter(Boolean)
       notes += note
     }
-    if (card.sides.length) setMessage(card.sides.map((s) => `${s.key === 'front' ? 'Front' : 'Back'}: ${s.items.length} objects found.`).join(' ') + notes)
+    if (card.sides.length) setMessage(card.sides.map((s) => `${SIDE_NAMES[s.key]}: ${s.items.length} objects found.`).join(' ') + notes)
   }
 
   const pickImage = (name, key) => (e) => {
@@ -119,21 +107,10 @@ export default function Design({ card, redraw }) {
       <p className={HINT}>
         The copy without content must be the same design at the same size. It is used as the background, so nothing has to be erased and nothing looks blurred.
       </p>
-      <p role="status" className="my-[12px] text-[15px] leading-[22px]">{message}</p>
-      {/* shortcut: a plain list of what was found, replace with step 2 when it is built */}
-      {card.sides.map((side) => (
-        <div key={side.key} className="mb-[12px]">
-          <h2 className="text-[16px] leading-[24px] font-bold">{side.key === 'front' ? 'Front' : 'Back'}</h2>
-          <ul>
-            {side.items.map((it, i) => (
-              <li key={i} className="flex justify-between gap-[16px] border-b border-line py-[8px] text-[15px] leading-[22px]">
-                <span className="min-w-0 break-words">{describe(it)}</span>
-                <span className="shrink-0 text-mute">{ROLES[it.role]}{it.confidence ? ` ${Math.round(it.confidence * 100)}%` : ''}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <p role="status" className="my-[12px] min-h-[22px] text-[15px] leading-[22px]">{message}</p>
+      <button type="button" onClick={next} className="min-h-[44px] rounded-[8px] border border-accent bg-accent px-[14px] text-[15px] text-on-accent">
+        Next: check what was found
+      </button>
     </section>
   )
 }

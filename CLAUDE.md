@@ -18,4 +18,5 @@ T007: layout, sizes, fonts, QR and colours are in web/src/core; `npm test` in we
 2. ml: create a venv, pip install -r requirements.txt, python train.py, uvicorn service:app --port 8001
 3. api: dotnet run --urls http://localhost:5000     web: npm install && npm run dev
 4. Confirm an upload on http://localhost:5173 lists labelled lines.
-5. T009 needs T007 only: React steps 1 to 4 and preview, on top of web/src/core.
+5. T009: steps 1 and 2 (web/src/steps/Design.jsx and Content.jsx) are built. Steps 3 and 4 and the preview are left; enable them in web/src/App.jsx.
+   Dragging the QR or moving a slider must not call dissolve again when the code did not change (SC-003).

@@ -9,6 +9,8 @@ export const ROLES = {
   address: 'Address', web: 'Website', logo: 'Logo (yours goes here)', qr: 'QR code (yours goes here)', erase: 'Remove',
 }
 
+export const SIDE_NAMES = { front: 'Front', back: 'Back' }
+
 export const role = (it) => (it.keep ? '' : it.role)
 export const isField = (it) => FIELDS.includes(role(it))
 export const cardSize = (widthCm, heightCm) => ({

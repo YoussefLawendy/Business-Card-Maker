@@ -1,0 +1,10 @@
+FROM python:3.13-slim
+# the text reader uses OpenCV, which needs these two system libraries
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY model.py synth.py train.py service.py ./
+# trained while building, so the model always matches the installed scikit-learn
+RUN python train.py
+CMD ["sh", "-c", "uvicorn service:app --host 0.0.0.0 --port ${PORT:-80}"]

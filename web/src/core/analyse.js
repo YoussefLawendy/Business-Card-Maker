@@ -1,19 +1,19 @@
-import { isField } from './card.js'
+import { isField, role } from './card.js'
 import { clean, panel } from './clean.js'
 import { changed, cover, detect, difference, grow } from './detect.js'
 import { layout } from './layout.js'
 import { matchLines } from './lines.js'
 import { finish } from './measure.js'
 
-// company text and pieces beside a logo are part of it
+// company text and pieces beside a logo are part of it; unlike legacy, not when the user keeps them
 export function joinLogo(side) {
-  for (const logo of side.items.filter((i) => i.role === 'logo')) {
+  for (const logo of side.items.filter((i) => role(i) === 'logo')) {
     // an earlier logo already took this one (legacy went on, and lost both)
     if (!side.items.includes(logo)) continue
     for (;;) {
       const reach = (logo.y1 - logo.y0) * 0.8
       const t = side.items.find((t) =>
-        t !== logo && (t.role === 'company' || t.role === 'logo') &&
+        t !== logo && (role(t) === 'company' || role(t) === 'logo') &&
         Math.max(t.x0 - logo.x1, logo.x0 - t.x1) <= reach && Math.max(t.y0 - logo.y1, logo.y0 - t.y1) <= reach)
       if (!t) break
       grow(logo, t)

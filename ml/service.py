@@ -1,6 +1,6 @@
 """Model service the .NET API calls:  uvicorn service:app --port 8001"""
-import io, joblib, numpy as np
-from fastapi import FastAPI, HTTPException, UploadFile
+import io, os, secrets, joblib, numpy as np
+from fastapi import FastAPI, Header, HTTPException, UploadFile
 from PIL import Image, ImageOps
 from rapidocr_onnxruntime import RapidOCR
 
@@ -21,7 +21,9 @@ def analyse_image(img):
     return lines
 
 @app.post("/analyse")
-async def analyse(file: UploadFile):
+async def analyse(file: UploadFile, x_models_key: str = Header("")):
+    key = os.environ.get("MODELS_KEY", "")  # set online, so only our .NET API can use the model
+    if key and not secrets.compare_digest(x_models_key.encode(), key.encode()): raise HTTPException(401, "Wrong key")
     data = await file.read(15 * 1024 * 1024 + 1)
     if len(data) > 15 * 1024 * 1024: raise HTTPException(413, "Image is over 15 MB")
     try: img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
