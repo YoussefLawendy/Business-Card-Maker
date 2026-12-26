@@ -1,4 +1,5 @@
 import { changed, grow, holds } from './detect.js'
+import { roleByShape } from './guess.js'
 
 const overlap = (a, b) => Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0)
 
@@ -49,7 +50,7 @@ function merge(lines) {
 export function matchLines(side, found, read) {
   const codes = found.filter((f) => f.role === 'qr')
   const boxes = read.map(({ text, box: [x, y, w, h], role, confidence }) =>
-    ({ text, x0: x, y0: y, x1: x + w, y1: y + h, lh: h, kind: 'text', role: role === 'other' ? '' : role, confidence }))
+    ({ text, x0: x, y0: y, x1: x + w, y1: y + h, lh: h, kind: 'text', role: roleByShape(text) || (role === 'other' ? '' : role), confidence }))
   const lines = joinRows(boxes).filter((l) => l.role && !codes.some((q) => holds(q, l)) && !(side.mask && changed(side.mask, l) < 0.03))
   merge(lines)
   for (const l of lines)

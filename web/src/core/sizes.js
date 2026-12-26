@@ -27,5 +27,8 @@ export function setSize(card, r, px) {
 
 export function resetSizes(card) {
   card.userScale = 1
-  for (const side of card.sides) for (const it of side.items) Object.assign(it, { adj: 1, w: 0, bold: 0 })
+  for (const side of card.sides) for (const it of side.items) {
+    Object.assign(it, { adj: 1, w: 0, bold: 0 })
+    delete it.wrap
+  }
 }

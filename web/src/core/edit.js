@@ -1,5 +1,6 @@
 import { joinLogo } from './analyse.js'
 import { role } from './card.js'
+import { guessRole } from './guess.js'
 import { layout } from './layout.js'
 import { finish } from './measure.js'
 
@@ -16,7 +17,7 @@ function apply(side, it) {
 // keep an object on the design, or let it be replaced
 export function setKeep(side, it, keep) {
   it.keep = keep
-  if (!keep && !it.role) it.role = 'erase'
+  if (!keep && !it.role) it.role = guessRole(side, it)
   apply(side, it)
 }
 

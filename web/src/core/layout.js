@@ -27,7 +27,7 @@ export function layout(side) {
 }
 
 // width left for a text inside the safe margin; also pulls its anchor back inside
-function room(side, it) {
+export function room(side, it) {
   const W = side.base.width
   if (it.center) {
     // unlike legacy, where a centred text dragged into the margin got a negative size
@@ -45,12 +45,17 @@ function room(side, it) {
 function linesOf(ctx, card, side, it, size) {
   const text = card.values[role(it)]
   ctx.font = `${weightFor(it)} ${size}px ${card.font}`
-  if (it.lines < 2) return [text]
-  const limit = Math.min(room(side, it), (it.x1 - it.x0) * 1.12), lines = ['']
+  // it.wrap is the width of the text's box, when the user has set one
+  if (!it.wrap && it.lines < 2) return [text]
+  const limit = Math.min(room(side, it), it.wrap || (it.x1 - it.x0) * 1.12), lines = ['']
   for (const word of text.split(' ')) {
-    const next = (lines.at(-1) + ' ' + word).trim()
-    if (ctx.measureText(next).width > limit && lines.at(-1)) lines.push(word)
-    else lines[lines.length - 1] = next
+    // an email or website has no spaces: in a box too narrow for it, it breaks after @ . or /
+    const parts = it.wrap && ctx.measureText(word).width > limit ? word.split(/(?<=[@./])/) : [word]
+    parts.forEach((part, i) => {
+      const next = (lines.at(-1) + (i ? '' : ' ') + part).trim()
+      if (ctx.measureText(next).width > limit && lines.at(-1)) lines.push(part)
+      else lines[lines.length - 1] = next
+    })
   }
   return lines
 }

@@ -2,6 +2,7 @@ import { isField, role } from './card.js'
 import { clean, panel } from './clean.js'
 import { changed, cover, detect, difference, grow } from './detect.js'
 import { layout } from './layout.js'
+import { joinByIcon } from './icons.js'
 import { matchLines } from './lines.js'
 import { finish } from './measure.js'
 
@@ -49,7 +50,8 @@ export async function analyse({ key, img, blank, W, H, font, read }) {
     console.error(e)
     note += ' The text could not be read, so only shapes were found. Try again in a moment.'
   }
-  side.items = lines ? matchLines(side, found, lines) : found
+  side.lines = lines ?? []
+  side.items = joinByIcon(lines ? matchLines(side, found, lines) : found)
   if (side.mask)
     for (const i of side.items)
       if (i.same || changed(side.mask, i) < 0.03) {

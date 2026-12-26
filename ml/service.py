@@ -3,6 +3,7 @@ import io, os, secrets, joblib, numpy as np
 from fastapi import FastAPI, Header, HTTPException, UploadFile
 from PIL import Image, ImageOps
 from rapidocr_onnxruntime import RapidOCR
+from model import role_by_shape
 
 app, ocr, roles = FastAPI(), RapidOCR(), joblib.load("role_model.joblib")
 
@@ -18,6 +19,8 @@ def analyse_image(img):
     feats = [{"text": l["text"], "h": l["box"][3] / top, "x": l["box"][0] / W, "y": (l["box"][1] + l["box"][3] / 2) / H} for l in lines]
     for line, p in zip(lines, roles.predict_proba(feats)):
         i = int(p.argmax()); line["role"], line["confidence"] = str(roles.classes_[i]), round(float(p[i]), 3)
+        shape = role_by_shape(line["text"])
+        if shape: line["role"], line["confidence"] = shape, 1.0
     return lines
 
 @app.post("/analyse")

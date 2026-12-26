@@ -1,3 +1,6 @@
+import { Effect, Reveal } from '../motion.jsx'
+import { Button } from '../motion.jsx'
+import { ArrowRight, ImageUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { readCard } from '../api.js'
 import { analyse } from '../core/analyse.js'
@@ -5,7 +8,7 @@ import { SIDE_NAMES, cardSize } from '../core/card.js'
 import { fontFor, setFont } from '../core/fonts.js'
 import { readImage } from '../core/image.js'
 import { remeasure } from '../core/measure.js'
-import { Field, HINT, PANEL, PRIMARY } from '../ui.jsx'
+import { Bar, Field, Group, HINT, PANEL, PRIMARY, WORKSPACE } from '../ui.jsx'
 
 const BAD_IMAGE = 'That file could not be opened. Use a PNG or JPG.'
 const SIDES = Object.entries(SIDE_NAMES)
@@ -13,6 +16,11 @@ const SIDES = Object.entries(SIDE_NAMES)
 export default function Design({ card, run, busy, message, say, next }) {
   const [fontMessage, setFontMessage] = useState('Without a font file, the card uses Plus Jakarta Sans.')
   const images = useRef({}) // front, back, frontblank, backblank
+  const [previews, setPreviews] = useState({}) // the chosen front and back, as shown in their places
+  const show = (key, file) => setPreviews((all) => {
+    if (all[key]) URL.revokeObjectURL(all[key].url)
+    return { ...all, [key]: file && { url: URL.createObjectURL(file), name: file.name } }
+  })
   async function read(keys) {
     let notes = ''
     for (const key of keys) {
@@ -24,7 +32,7 @@ export default function Design({ card, run, busy, message, say, next }) {
       card.sides = SIDES.map(([k]) => (k === key ? side : card.sides.find((s) => s.key === k))).filter(Boolean)
       notes += note
     }
-    if (card.sides.length) say(card.sides.map((s) => `${SIDE_NAMES[s.key]}: ${s.items.length} objects found.`).join(' ') + notes, Boolean(notes))
+    if (card.sides.length) say(card.sides.map((s) => `${SIDE_NAMES[s.key]}: ${s.items.length} objects found.`).join(' ') + notes)
   }
 
   const pickImage = (name, key) => (e) => {
@@ -33,8 +41,10 @@ export default function Design({ card, run, busy, message, say, next }) {
     run(async () => {
       try {
         images.current[name] = file ? await readImage(file) : null
+        if (name === key) show(key, file)
       } catch {
-        return say(BAD_IMAGE, true)
+        if (name === key) show(key, null)
+        return say(BAD_IMAGE, true, { title: 'File not opened' })
       }
       await read([key])
     })
@@ -57,7 +67,7 @@ export default function Design({ card, run, busy, message, say, next }) {
       const [w, h] = box.querySelectorAll('input')
       for (const i of [w, h])
         if (i.validity.badInput || i.validity.rangeUnderflow || i.validity.rangeOverflow)
-          return say('Use a card width from 5 to 12 cm and a height from 3 to 8 cm.', true)
+          return say('Use a card width from 5 to 12 cm and a height from 3 to 8 cm.', true, { title: 'Card size out of range' })
       run(() => {
         card.size = cardSize(+w.value, +h.value)
         return read(['front', 'back'])
@@ -68,32 +78,57 @@ export default function Design({ card, run, busy, message, say, next }) {
   }
 
   return (
-    <section className={PANEL}>
-      <p className="mb-[16px] text-[15px] leading-[22px]">
-        Upload your card template. Its text, logo and QR code are found, so that yours can go in the same places.
-      </p>
-      <div ref={listen} className="mb-[24px] grid max-w-[360px] grid-cols-2 gap-[12px]">
-        <Field label="Card width (cm)" type="number" defaultValue="9" step="any" min="5" max="12" />
-        <Field label="Card height (cm)" type="number" defaultValue="5" step="any" min="3" max="8" />
+    <>
+      <div id="uploads" tabIndex={-1} className={`${WORKSPACE} min-h-[calc(100vh_-_150px)] content-start outline-none`}>
+        <Reveal>
+        <section className={`${PANEL} grid min-w-0 gap-[16px]`}>
+          <div className="grid gap-[16px] min-[640px]:grid-cols-2">
+            {SIDES.map(([key, name]) => (
+              <div key={key} className="grid min-w-0 content-start gap-[12px]">
+                <label className="grid min-w-0 gap-[4px]">
+                  <span className={HINT}>{`${name}, with content${key === 'back' ? ' (optional)' : ''}`}</span>
+                  {/* the whole card shape takes the click and the dropped file; the input lies over it, unseen */}
+                  <span className="relative flex aspect-[9/5] items-center justify-center overflow-hidden rounded-[4px] border border-dashed border-edge bg-field hover:border-accent hover:bg-accent/10 has-focus-visible:outline-2 has-focus-visible:outline-accent">
+                    {previews[key]
+                      ? <Effect asChild key={previews[key].url} fade zoom={{ initialScale: 0.85 }}><img src={previews[key].url} alt="" className="h-full w-full object-contain" /></Effect>
+                      : <span className="grid justify-items-center gap-[8px] px-[12px] text-center text-[15px] leading-[22px] text-accent"><ImageUp aria-hidden="true" className="size-[32px]" />Choose or drop the {key} image</span>}
+                    <input type="file" accept="image/*" onChange={pickImage(key, key)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                  </span>
+                  <span className={`truncate ${HINT}`}>{previews[key]?.name ?? 'No file chosen'}</span>
+                </label>
+                <Field label={`${name}, without content (optional)`} type="file" accept="image/*" onChange={pickImage(key + 'blank', key)} />
+              </div>
+            ))}
+          </div>
+          <p className={`max-w-[640px] ${HINT}`}>
+            The copy without content must be the same design at the same size. It is used as the background, so nothing has to be erased and nothing looks blurred.
+          </p>
+        </section>
+        </Reveal>
+
+        <Reveal>
+        <section className={`${PANEL} grid min-w-0 gap-[16px]`}>
+          <Group title="Card size">
+            <div ref={listen} className="grid grid-cols-2 gap-[12px]">
+              <Field label="Card width (cm)" type="number" defaultValue="9" step="any" min="5" max="12" />
+              <Field label="Card height (cm)" type="number" defaultValue="5" step="any" min="3" max="8" />
+            </div>
+          </Group>
+          <Group title="Font">
+            <Field label="Your card font: a ZIP of the font family, or TTF, OTF, WOFF or WOFF2 files." type="file" accept=".zip,.ttf,.otf,.woff,.woff2" multiple onChange={pickFont} />
+            <p role="status" className={HINT}>{fontMessage}</p>
+          </Group>
+        </section>
+        </Reveal>
       </div>
-      {SIDES.map(([key, name]) => (
-        <div key={key} className="mb-[12px] grid gap-[12px] min-[640px]:grid-cols-2">
-          <Field label={`${name}, with content${key === 'back' ? ' (optional)' : ''}`} type="file" accept="image/*" onChange={pickImage(key, key)} />
-          <Field label={`${name}, without content (optional)`} type="file" accept="image/*" onChange={pickImage(key + 'blank', key)} />
-        </div>
-      ))}
-      <p className={`mb-[24px] max-w-[640px] ${HINT}`}>
-        The copy without content must be the same design at the same size. It is used as the background, so nothing has to be erased and nothing looks blurred.
-      </p>
-      <Field label="Your card font: a ZIP of the font family, or TTF, OTF, WOFF or WOFF2 files." type="file" accept=".zip,.ttf,.otf,.woff,.woff2" multiple onChange={pickFont} />
-      <p role="status" className={`my-[8px] ${HINT}`}>{fontMessage}</p>
-      <p role="status" className={`mt-[24px] mb-[12px] flex min-h-[22px] gap-[8px] text-[15px] leading-[22px] ${message.bad ? 'text-bad' : ''}`}>
-        {busy && <span aria-hidden="true" className="mt-[3px] h-[16px] w-[16px] shrink-0 rounded-[8px] border-[2px] border-line border-t-accent motion-safe:animate-spin" />}
-        {message.text}
-      </p>
-      <button type="button" onClick={next} className={PRIMARY}>
-        Next: check what was found
-      </button>
-    </section>
+
+      <Bar action={<Button type="button" onClick={next} className={PRIMARY}>Next: check what was found<ArrowRight aria-hidden="true" /></Button>}>
+        <p role="status" className={`flex min-h-[22px] gap-[8px] `}>
+          {busy && <span aria-hidden="true" className="mt-[3px] h-[16px] w-[16px] shrink-0 rounded-[8px] border-[2px] border-line border-t-accent motion-safe:animate-spin" />}
+          {/* errors are in the pop-up */}
+          {(!message.bad || message.detail) && message.text}
+        </p>
+      </Bar>
+    </>
   )
 }

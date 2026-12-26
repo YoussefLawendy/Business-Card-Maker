@@ -1,7 +1,7 @@
 import { SAFE, role } from './card.js'
 import { lightDots } from './colours.js'
 import { canvas, pen } from './detect.js'
-import { place } from './layout.js'
+import { place, room } from './layout.js'
 import { dissolve, paintQR, qrPlace, showsQr } from './qr.js'
 import { weightFor } from './sizes.js'
 
@@ -79,7 +79,7 @@ function drawPainted(ctx, card, side, X, Y, D) {
 // One side of the finished card, the same for the screen and for export. guides: the safe margin and empty logo positions;
 // selected: the items to outline; code: false leaves the QR code out, as the PDF draws it as vectors; moving: the code is being dragged, so its ground waits.
 // Returns the boxes that place gives, to find what the pointer is on.
-export function drawCard(c, card, side, { guides = false, code = true, moving = false, selected = [] } = {}) {
+export function drawCard(c, card, side, { guides = false, code = true, moving = false, selected = [], boxed = '' } = {}) {
   const W = (c.width = side.base.width), H = (c.height = side.base.height), ctx = c.getContext('2d')
   ctx.drawImage(showsQr(card, side) && !moving ? groundOf(card, side) : side.clean, 0, 0)
   const boxes = place(ctx, card, side, guides)
@@ -117,6 +117,18 @@ export function drawCard(c, card, side, { guides = false, code = true, moving = 
       }
     ctx.restore()
   }
+  // the box of the field being adjusted, on the screen only
+  if (guides && boxed)
+    for (const { it, lines, x, r } of boxes)
+      if (lines && role(it) === boxed && it.wrap) {
+        ctx.save()
+        ctx.strokeStyle = '#0a6db0'
+        ctx.lineWidth = 3
+        ctx.setLineDash([10, 8])
+        const width = Math.min(it.wrap, room(side, it))
+        ctx.strokeRect(it.center ? x - width / 2 : it.align === 'right' ? x - width : x, r[1], width, r[3])
+        ctx.restore()
+      }
   return boxes
 }
 
