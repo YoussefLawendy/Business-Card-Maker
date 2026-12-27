@@ -6,6 +6,7 @@ import { useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { cardSize } from './core/card.js'
 import { DEFAULT_FONT } from './core/fonts.js'
 import { DEFAULT_QR, updateCode } from './core/qr.js'
+import logo from './assets/logo.png'
 import ErrorDialog from './ErrorDialog.jsx'
 import Hero from './Hero.jsx'
 import Content from './steps/Content.jsx'
@@ -93,7 +94,7 @@ export default function App() {
       <motion.header initial={{ y: -80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={motionTokens.spring.entrance}
         className="border-b border-terra/60 bg-page/95 min-[960px]:sticky min-[960px]:top-0 min-[960px]:z-[3]">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-[8px] px-[16px] py-[9px]">
-          <h1 className="w-full text-center font-serif text-[26px] leading-[32px] font-semibold min-[640px]:w-auto">Contact QR Maker</h1>
+          <h1 className="flex w-full items-center justify-center gap-[8px] font-serif text-[26px] leading-[32px] font-semibold min-[640px]:w-auto"><img src={logo} alt="" width="40" height="40" className="size-[40px]" />Business Card Maker</h1>
           <nav ref={nav} aria-label="Steps" className="relative grid w-full grid-cols-2 gap-[4px] min-[640px]:flex min-[640px]:w-auto">
             {STEPS.map((name, i) => {
               const done = i + 1 < step, Icon = done ? Check : ICONS[i]

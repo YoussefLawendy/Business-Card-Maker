@@ -1,4 +1,4 @@
-# Contact QR Maker (rebuild)
+# Business Card Maker (rebuild)
 Run these in three terminals:
 
     cd ml  && pip install -r requirements.txt && python train.py && uvicorn service:app --port 8001

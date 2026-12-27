@@ -1,4 +1,4 @@
-# Contact QR Maker (rebuild)
+# Business Card Maker (rebuild)
 Business card template filler: React (web/), ASP.NET Core .NET 10 (api/), Python models (ml/).
 Plan and tasks: specs/002-react-dotnet-ml/. Principles: .specify/memory/constitution.md (proposed).
 legacy/index.html is the working single-page app. The React version must behave like it.
