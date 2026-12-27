@@ -2,7 +2,7 @@ import { Button } from './motion.jsx'
 import { motionTokens } from '@animate-ui/react/utils/motion'
 import { MotionConfig, motion } from 'motion/react'
 import { Check, PencilRuler, QrCode, ScanSearch, Upload } from 'lucide-react'
-import { useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { cardSize } from './core/card.js'
 import { DEFAULT_FONT } from './core/fonts.js'
 import { DEFAULT_QR, updateCode } from './core/qr.js'
@@ -49,6 +49,8 @@ export default function App() {
     for (const el of nav.current.children) watch.observe(el)
     return () => watch.disconnect()
   }, [step])
+  // the text under the app is in index.html, for search engines and first visitors; it would be in the way later
+  useEffect(() => { document.getElementById('about').hidden = step !== 1 }, [step])
   // one job at a time: a second file, or a move to the next step, must not start before the first is done
   const queue = useRef(Promise.resolve())
   const run = (job) => {

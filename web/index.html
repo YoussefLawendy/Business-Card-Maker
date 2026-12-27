@@ -1,4 +1,72 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/png" href="/src/assets/logo.png"><title>Business Card Maker</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/png" href="/src/assets/logo.png"><title>Business Card Maker: Bulk Cards from Excel with QR Codes</title>
+<meta name="description" content="Fill your own business card template for one person, or up to 100 from an Excel sheet. Add a contact QR code and download a CMYK PDF for print.">
+<link rel="canonical" href="https://business-cards-maker.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Business Card Maker">
+<meta property="og:title" content="Business Card Maker: Bulk Cards from Excel with QR Codes">
+<meta property="og:description" content="Fill your own business card template for one person, or up to 100 from an Excel sheet. Add a contact QR code and download a CMYK PDF for print.">
+<meta property="og:url" content="https://business-cards-maker.vercel.app/">
+<meta property="og:image" content="https://business-cards-maker.vercel.app/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Business Card Maker: your template, every name on it">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebSite","@id":"https://business-cards-maker.vercel.app/#website","name":"Business Card Maker","url":"https://business-cards-maker.vercel.app/","inLanguage":"en"},
+{"@type":"WebApplication","@id":"https://business-cards-maker.vercel.app/#app","name":"Business Card Maker","url":"https://business-cards-maker.vercel.app/","image":"https://business-cards-maker.vercel.app/share.jpg","applicationCategory":"DesignApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","description":"Fills a business card template with the details of one person, or of up to 100 people from an Excel or CSV sheet, adds a contact QR code, and saves CMYK PDF or PNG files.","featureList":["Finds the text, logo and QR code on a card template","Excel and CSV import, up to 100 people","Contact (vCard) QR code for each named person","CMYK PDF and PNG download"]}
+]}
+</script>
+<!-- the hero picture is the largest thing on the first screen, and React asks for it late -->
+<link rel="preload" as="image" type="image/webp" href="/src/assets/night.webp" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800&display=swap" rel="stylesheet"></head>
-<body class="bg-page text-ink"><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+<body class="bg-page text-ink">
+<!-- as tall as the window from the start, so the text below does not jump when the app appears -->
+<div id="root" class="min-h-screen"></div>
+<!-- plain HTML, so it can be read without JavaScript; App.jsx shows it on the first step only -->
+<section id="about" aria-label="About Business Card Maker" class="mx-auto grid max-w-[1360px] gap-[56px] px-[16px] py-[64px] text-[16px] leading-[26px]">
+  <div class="grid max-w-[760px] gap-[16px]">
+    <h2 class="font-display text-[40px] leading-[44px] tracking-[0.5px] uppercase">Fill your own business card template</h2>
+    <p>Do you already have a card design, but need it with other names on it? Upload a picture of the card. Business Card Maker finds the text, the logo and the QR code, and puts your details in the same places. You check the result before you download it.</p>
+  </div>
+
+  <div class="grid gap-[20px]">
+    <h2 class="font-display text-[40px] leading-[44px] tracking-[0.5px] uppercase">How it works</h2>
+    <ol class="grid gap-[16px] min-[640px]:grid-cols-2 min-[960px]:grid-cols-4">
+      <li class="plaque p-[20px]"><h3 class="mb-[8px] font-serif text-[22px] leading-[28px] font-semibold">1. Upload the design</h3><p>Add the front of the card as a PNG or JPG, and the back if there is one.</p></li>
+      <li class="plaque p-[20px]"><h3 class="mb-[8px] font-serif text-[22px] leading-[28px] font-semibold">2. Check what was found</h3><p>Choose what each part is, and what should stay as it is.</p></li>
+      <li class="plaque p-[20px]"><h3 class="mb-[8px] font-serif text-[22px] leading-[28px] font-semibold">3. Add the details</h3><p>Type them for one person, or import a sheet for many. Then style the QR code.</p></li>
+      <li class="plaque p-[20px]"><h3 class="mb-[8px] font-serif text-[22px] leading-[28px] font-semibold">4. Adjust and download</h3><p>Move and resize anything on the card, then save it as PDF or PNG.</p></li>
+    </ol>
+  </div>
+
+  <div class="grid gap-[32px] min-[960px]:grid-cols-3">
+    <div>
+      <h2 class="mb-[12px] font-display text-[30px] leading-[32px] tracking-[0.5px] uppercase">Business cards for a team, from Excel</h2>
+      <p>Import an Excel or CSV file with one person per row, up to 100 people. The columns can be name, position, company, mobile, email, address and website. All the cards are saved together in one PDF.</p>
+    </div>
+    <div>
+      <h2 class="mb-[12px] font-display text-[30px] leading-[32px] tracking-[0.5px] uppercase">A contact QR code on each card</h2>
+      <p>Each person with a name gets their own vCard QR code, which holds their contact details. Choose its shape, dots and colours, or let it match the card.</p>
+    </div>
+    <div>
+      <h2 class="mb-[12px] font-display text-[30px] leading-[32px] tracking-[0.5px] uppercase">CMYK PDF files for print</h2>
+      <p>The PDF uses CMYK inks, with near-black text in black ink only. The QR code is saved as vector shapes. Cards can be 5 to 12 cm wide and 3 to 8 cm high. Colours can shift in print, so ask your printer for a proof first.</p>
+    </div>
+  </div>
+
+  <div class="grid gap-[20px]">
+    <h2 class="font-display text-[40px] leading-[44px] tracking-[0.5px] uppercase">Questions</h2>
+    <div class="grid gap-x-[32px] gap-y-[24px] min-[960px]:grid-cols-2">
+      <div><h3 class="mb-[4px] font-serif text-[22px] leading-[28px] font-semibold">Can I start without a design?</h3><p>No. There is no template gallery here. You need a picture of the card you want to fill.</p></div>
+      <div><h3 class="mb-[4px] font-serif text-[22px] leading-[28px] font-semibold">My template is a PDF. Can I use it?</h3><p>Not directly. Save each side as a PNG or JPG first, then upload those pictures.</p></div>
+      <div><h3 class="mb-[4px] font-serif text-[22px] leading-[28px] font-semibold">Can I use my own font?</h3><p>Yes. Upload a TTF, OTF, WOFF or WOFF2 file, or a ZIP of the whole font family.</p></div>
+      <div><h3 class="mb-[4px] font-serif text-[22px] leading-[28px] font-semibold">Does the PDF have bleed?</h3><p>No bleed is added. If your printer needs it, tell them before you order.</p></div>
+      <div><h3 class="mb-[4px] font-serif text-[22px] leading-[28px] font-semibold">Are my files uploaded?</h3><p>The pictures of your card are sent to our server so that the text on them can be read. Your sheet, your logo and the details you type are used in your browser and are not sent.</p></div>
+      <div><h3 class="mb-[4px] font-serif text-[22px] leading-[28px] font-semibold">Do you print the cards?</h3><p>No. You download the files and take them to any printer you like.</p></div>
+    </div>
+  </div>
+</section>
+<script type="module" src="/src/main.jsx"></script></body></html>
